@@ -1,0 +1,29 @@
+stages:
+  generate_data:
+    cmd: python -c "from src.data.synthetic_generator import AUROASyntheticGenerator; AUROASyntheticGenerator(42).generate(output_dir='data/raw')"
+    outs:
+      - data/raw/clinical/aurora_clinical.csv
+      - data/raw/omics/aurora_rnaseq.csv
+      - data/raw/omics/aurora_methylation.csv
+
+  train:
+    cmd: python scripts/train.py --trials 30
+    deps:
+      - data/raw/clinical/aurora_clinical.csv
+      - data/raw/omics/aurora_rnaseq.csv
+      - data/raw/omics/aurora_methylation.csv
+      - src/
+      - configs/config.yaml
+    outs:
+      - models/best_model.pkl
+      - models/clinical_preprocessor.pkl
+      - models/rnaseq_preprocessor.pkl
+      - models/methylation_preprocessor.pkl
+      - models/feature_engineer.pkl
+    metrics:
+      - reports/model_comparison.csv:
+          cache: false
+    plots:
+      - reports/figures/roc_curves.png
+      - reports/figures/pr_curves.png
+      - reports/figures/shap_XGBoost_(Optuna).png

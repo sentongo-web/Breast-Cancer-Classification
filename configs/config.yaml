@@ -1,0 +1,120 @@
+project:
+  name: aurora-breast-cancer-subtype-switching
+  version: "1.0.0"
+  description: >
+    Predicting molecular subtype switching between primary and metastatic
+    breast cancer tumors using multi-omics data from the AURORA study.
+  seed: 42
+
+data:
+  raw_dir: data/raw
+  processed_dir: data/processed
+  clinical_file: data/raw/clinical/aurora_clinical.csv
+  rnaseq_file: data/raw/omics/aurora_rnaseq.csv
+  methylation_file: data/raw/omics/aurora_methylation.csv
+  patient_id_col: patient_id
+
+  synthetic:
+    n_patients: 400
+    n_rna_genes: 500
+    n_cpg_sites: 1000
+    switching_rate: 0.30
+    missingness_rate: 0.08
+
+preprocessing:
+  clinical:
+    categorical_cols:
+      - primary_er_status
+      - primary_pr_status
+      - primary_her2_status
+      - metastatic_site
+      - tumor_grade
+      - chemotherapy
+      - hormone_therapy
+      - targeted_therapy
+    numeric_cols:
+      - age_at_diagnosis
+      - ki67_primary
+      - tumor_size_cm
+      - time_to_metastasis_months
+      - number_of_metastatic_sites
+    imputation_strategy:
+      numeric: median
+      categorical: most_frequent
+
+  omics:
+    rnaseq:
+      normalization: log2_cpm
+      variance_threshold: 0.1
+      n_pca_components: 50
+    methylation:
+      beta_clip: [0.01, 0.99]
+      variance_threshold: 0.05
+      n_pca_components: 30
+
+  feature_selection:
+    method: mutual_information
+    k_best: 100
+    lasso_alpha: 0.01
+
+  imbalance:
+    strategy: smote
+    sampling_strategy: auto
+    k_neighbors: 5
+
+target:
+  column: subtype_switch
+  positive_label: 1
+  description: "1 = subtype changed from primary to metastatic, 0 = same subtype"
+
+models:
+  logistic_regression:
+    C: [0.001, 0.01, 0.1, 1.0, 10.0]
+    max_iter: 1000
+    class_weight: balanced
+
+  random_forest:
+    n_estimators: [100, 200, 300]
+    max_depth: [5, 10, 15, null]
+    min_samples_leaf: [1, 2, 5]
+    class_weight: balanced
+
+  xgboost:
+    n_estimators: [100, 200, 300]
+    max_depth: [3, 5, 7]
+    learning_rate: [0.01, 0.05, 0.1]
+    subsample: [0.8, 0.9, 1.0]
+    scale_pos_weight: auto
+
+  optuna:
+    n_trials: 50
+    timeout: 3600
+    direction: maximize
+    metric: roc_auc
+
+evaluation:
+  cv_folds: 5
+  cv_strategy: stratified
+  metrics:
+    - roc_auc
+    - f1
+    - precision
+    - recall
+    - average_precision
+    - matthews_corrcoef
+  threshold_optimization: youden_j
+
+mlflow:
+  tracking_uri: mlruns
+  experiment_name: aurora-subtype-switching
+  model_registry_name: aurora-switching-model
+
+api:
+  host: "0.0.0.0"
+  port: 8000
+  model_path: models/best_model.pkl
+  preprocessor_path: models/preprocessor.pkl
+
+logging:
+  level: INFO
+  format: "{time:YYYY-MM-DD HH:mm:ss} | {level} | {message}"
