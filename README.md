@@ -350,7 +350,7 @@ If you use this system in research, please cite:
          Using Multi-Omics Machine Learning},
   author={Sentongo, Paul},
   year={2024},
-  url={https://github.com/yourusername/Breast-Cancer-Classification}
+  url={https://github.com/sentongo-web/Breast-Cancer-Classification}
 }
 
 @article{piccart2021aurora,
